@@ -169,7 +169,8 @@ async function doPatch(){
 
   try{
     const r=await fetch("/patch",{method:"POST",body:fd});
-    const j=await r.json();
+        const txt=await r.text();
+    let j; try{ j=JSON.parse(txt); }catch(e){ showErr("❌ HTTP "+r.status+": "+txt.slice(0,200)); return; }
     if(!r.ok){showErr("❌ "+(j.error||"Gagal patch (HTTP "+r.status+")"));return;}
 
     let html='<div class="card"><div class="step"><div class="num">✓</div><h2>Hasil Patch</h2></div><div class="sum">'+esc(j.summary)+"</div>";
