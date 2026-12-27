@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2E2A6B">
+<title>🔧 Smali Patcher</title>
+<style>
+:root{
+  --navy:#2E2A6B; --navy2:#4A44A8; --bg:#F4F4FB; --card:rgba(255,255,255,.75);
+  --text:#1B1B3A; --muted:#6b6b85; --line:#e4e4f0; --green:#22c55e; --red:#ef4444;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#12121f; --card:rgba(30,30,48,.8); --text:#ececf6;
+         --muted:#9a9ab5; --line:#2c2c44; }
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--text); min-height:100vh;
+  overflow-x:hidden; position:relative;
+}
+/* Background animasi */
+.blob{position:fixed; border-radius:50%; filter:blur(90px); opacity:.35;
+  z-index:0; animation:float 14s ease-in-out infinite alternate;}
+.blob.b1{width:340px;height:340px;background:#6c63ff;top:-120px;left:-100px;}
+.blob.b2{width:300px;height:300px;background:#ff6584;bottom:-100px;right:-80px;
+  animation-delay:4s;}
+@keyframes float{to{transform:translate(50px,40px) scale(1.15);}}
+
+.wrap{position:relative; z-index:1; max-width:720px; margin:0 auto;
+  padding:28px 16px 60px;}
+
+/* Header */
+header{text-align:center; margin-bottom:26px; animation:down .6s ease both;}
+header .logo{font-size:44px; display:inline-block; animation:bob 2.5s ease-in-out infinite;}
+@keyframes bob{50%{transform:translateY(-7px);}}
+header h1{font-size:clamp(24px,5vw,34px); background:linear-gradient(90deg,var(--navy),var(--navy2),#ff6584);
+  -webkit-background-clip:text; background-clip:text; color:transparent;}
+header p{color:var(--muted); margin-top:6px; font-size:14px;}
+
+/* Kartu */
+.card{background:var(--card); backdrop-filter:blur(14px); border:1px solid var(--line);
+  border-radius:22px; padding:22px; margin-bottom:18px;
+  box-shadow:0 10px 30px rgba(46,42,107,.10); animation:up .6s ease both;}
+.card:nth-of-type(2){animation-delay:.12s;}
+.card:nth-of-type(3){animation-delay:.24s;}
+@keyframes up{from{opacity:0; transform:translateY(26px);}}
+@keyframes down{from{opacity:0; transform:translateY(-20px);}}
+
+.step{display:flex; align-items:center; gap:12px; margin-bottom:14px;}
+.step .num{width:30px;height:30px;border-radius:50%; background:var(--navy);
+  color:#fff; display:flex;align-items:center;justify-content:center;
+  font-weight:700; font-size:14px; flex:none;}
+.step h2{font-size:16px;}
+.step small{display:block; color:var(--muted); font-weight:400; font-size:12px;}
+
+/* Upload zone */
+.drop{border:2px dashed var(--navy2); border-radius:18px; padding:34px 18px;
+  text-align:center; cursor:pointer; transition:.25s; background:rgba(108,99,255,.05);}
+.drop:hover{transform:translateY(-2px); border-color:var(--navy);}
+.drop.drag{background:rgba(108,99,255,.16); border-color:var(--navy);
+  transform:scale(1.02);}
+.drop .ico{font-size:38px; display:block; margin-bottom:8px; transition:.25s;}
+.drop.drag .ico{transform:scale(1.25) rotate(-8deg);}
+.drop b{color:var(--navy);}
+.drop .hint{color:var(--muted); font-size:12px; margin-top:6px;}
+.drop .fileinfo{margin-top:12px; font-weight:600; color:var(--green);
+  font-size:14px; opacity:0; transform:translateY(6px); transition:.3s;}
+.drop .fileinfo.show{opacity:1; transform:none;}
+.drop.shake{animation:shake .4s;}
+@keyframes shake{25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+
+/* Pills pola */
+.pills{display:flex; flex-wrap:wrap; gap:8px;}
+.pill input{position:absolute; opacity:0;}
+.pill span{display:inline-block; padding:9px 15px; border-radius:999px;
+  border:1.5px solid var(--line); background:var(--card); font-size:13px;
+  cursor:pointer; transition:.2s; user-select:none;}
+.pill input:checked + span{background:var(--navy); border-color:var(--navy);
+  color:#fff; box-shadow:0 4px 14px rgba(46,42,107,.35); transform:translateY(-1px);}
+.pill span:hover{transform:translateY(-2px);}
+.pilltools{margin-top:10px; display:flex; gap:14px;}
+.pilltools button{background:none; border:none; color:var(--navy2); font-size:12px;
+  cursor:pointer; text-decoration:underline;}
+
+/* Tombol patch */
+.btn{width:100%; padding:16px; border:none; border-radius:16px; font-size:16px;
+  font-weight:700; color:#fff; cursor:pointer; position:relative; overflow:hidden;
+  background:linear-gradient(120deg,var(--navy),var(--navy2)); transition:.25s;}
+.btn:hover:not(:disabled){transform:translateY(-2px);
+  box-shadow:0 10px 24px rgba(46,42,107,.4);}
+.btn:active{transform:scale(.98);}
+.btn:disabled{background:#a5a5bd; cursor:not-allowed;}
+
+/* Progress */
+.prog{display:none; margin-top:16px;}
+.prog.show{display:block; animation:up .3s ease;}
+.bar{height:8px; border-radius:99px; background:var(--line); overflow:hidden;}
+.bar i{display:block; height:100%; width:40%; border-radius:99px;
+  background:linear-gradient(90deg,var(--navy),#ff6584,var(--navy));
+  background-size:200% 100%; animation:slide 1.2s linear infinite;}
+@keyframes slide{to{background-position:-200% 0;}}
+.prog p{margin-top:8px; font-size:13px; color:var(--muted); text-align:center;}
+
+/* Hasil */
+#result{display:none;}
+#result.show{display:block;}
+.sum{background:rgba(108,99,255,.08); border:1px solid var(--line);
+  border-radius:14px; padding:14px; font-family:ui-monospace,monospace;
+  font-size:12.5px; white-space:pre-wrap; margin-bottom:14px;}
+.fcard{background:var(--card); border:1px solid var(--line); border-radius:16px;
+  margin-bottom:14px; overflow:hidden; animation:up .5s ease both;}
+.fcard summary{padding:13px 16px; cursor:pointer; font-weight:600; font-size:14px;
+  list-style:none; display:flex; align-items:center; gap:8px;}
+.fcard summary::-webkit-details-marker{display:none;}
+.fcard summary .tag{margin-left:auto; font-size:11px; background:var(--navy);
+  color:#fff; padding:3px 10px; border-radius:99px;}
+.fcard .body{padding:0 16px 16px;}
+.chg{font-size:12.5px; color:var(--muted); margin-bottom:10px; line-height:1.7;}
+.diff{background:#1e1e2e; border-radius:12px; padding:12px; overflow-x:auto;
+  font-family:ui-monospace,monospace; font-size:12px; line-height:1.6;}
+.diff .add{color:#7ef29d;} .diff .del{color:#ff9d9d;} .diff .hunk{color:#8be9fd;}
+.dl{display:flex; gap:10px; flex-wrap:wrap;}
+.dl a{flex:1; text-align:center; padding:14px; border-radius:14px;
+  text-decoration:none; font-weight:700; font-size:14px; transition:.2s;}
+.dl .jar{background:linear-gradient(120deg,var(--navy),var(--navy2)); color:#fff;}
+.dl .log{background:var(--card); color:var(--navy); border:1.5px solid var(--navy);}
+.dl a:hover{transform:translateY(-2px); box-shadow:0 8px 18px rgba(46,42,107,.3);}
+
+/* Toast */
+#toast{position:fixed; left:50%; bottom:26px; transform:translate(-50%,80px);
+  background:var(--navy); color:#fff; padding:12px 22px; border-radius:99px;
+  font-size:14px; opacity:0; transition:.35s; z-index:9; box-shadow:0 8px 20px rgba(0,0,0,.3);}
+#toast.show{opacity:1; transform:translate(-50%,0);}
+footer{text-align:center; color:var(--muted); font-size:12px; margin-top:26px;}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div>
+
+<div class="wrap">
+  <header>
+    <span class="logo">🔧</span>
+    <h1>Smali Patcher</h1>
+    <p>Bypass mock location — Android 8 s/d 17</p>
+  </header>
+
+  <!-- Step 1 -->
+  <div class="card">
+    <div class="step"><div class="num">1</div>
+      <h2>Upload services.jar <small>ambil dari /system/framework/services.jar</small></h2></div>
+    <div class="drop" id="drop" tabindex="0">
+      <span class="ico">📦</span>
+      <b>Klik atau seret file services.jar</b>
+      <div class="hint">format .jar • maks ±20 MB</div>
+      <div class="fileinfo" id="finfo"></div>
+    </div>
+    <input type="file" id="jar" accept=".jar" hidden>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="card">
+    <div class="step"><div class="num">2</div>
+      <h2>Pilih pola patch <small>biarkan semua tercentang untuk hasil maksimal</small></h2></div>
+    <div class="pills">
+      {% for key, desc in patterns.items() %}
+      <label class="pill"><input type="checkbox" class="pat" value="{{ key }}" checked><span>{{ desc }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="pilltools">
+      <button onclick="toggleAll(true)">Pilih semua</button>
+      <button onclick="toggleAll(false)">Reset</button>
+    </div>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="card">
+    <div class="step"><div class="num">3</div>
+      <h2>Jalankan patch <small>lihat diff lalu download hasilnya</small></h2></div>
+    <button class="btn" id="btn" onclick="doPatch()">⚡ PATCH SEKARANG</button>
+    <div class="prog" id="prog">
+      <div class="bar"><i></i></div>
+      <p>⏳ Memproses… (baksmali → patch smali → smali → repack)</p>
+    </div>
+  </div>
+
+  <div id="result"></div>
+  <footer>Simulasi GPS Toolchain • dibuat dengan ❤️</footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const drop=document.getElementById("drop"), fi=document.getElementById("jar"),
+      finfo=document.getElementById("finfo"), btn=document.getElementById("btn"),
+      prog=document.getElementById("prog"), res=document.getElementById("result");
+
+// drag & drop
+["dragenter","dragover"].forEach(e=>drop.addEventListener(e,ev=>{
+  ev.preventDefault(); drop.classList.add("drag");}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,()=>drop.classList.remove("drag")));
+drop.addEventListener("drop",ev=>{ if(ev.dataTransfer.files[0]) setFile(ev.dataTransfer.files[0]); });
+drop.addEventListener("click",()=>fi.click());
+drop.addEventListener("keydown",e=>{if(e.key==="Enter")fi.click();});
+fi.addEventListener("change",()=>{ if(fi.files[0]) setFile(fi.files[0]); });
+
+function setFile(f){
+  if(!f.name.toLowerCase().endsWith(".jar")){ toast("❗ Harus file .jar"); return; }
+  finfo.textContent="✅ "+f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";
+  finfo.classList.add("show");
+}
+function toggleAll(on){ document.querySelectorAll(".pat").forEach(c=>c.checked=on); }
+
+async function doPatch(){
+  const f=fi.files[0];
+  if(!f){ drop.classList.add("shake"); setTimeout(()=>drop.classList.remove("shake"),400);
+    toast("Pilih file services.jar dulu"); return; }
+  const patterns=[...document.querySelectorAll(".pat:checked")].map(c=>c.value);
+  if(!patterns.length){ toast("Pilih minimal 1 pola"); return; }
+
+  const fd=new FormData(); fd.append("jar",f);
+  patterns.forEach(p=>fd.append("patterns",p));
+
+  btn.disabled=true; btn.textContent="⏳ Memproses…";
+  prog.classList.add("show"); res.classList.remove("show"); res.innerHTML="";
+
+  try{
+    const r=await fetch("/patch",{method:"POST",body:fd});
+    const j=await r.json();
+    if(!r.ok){ toast("❌ "+(j.error||"Gagal patch")); return; }
+
+    let html=`<div class="card"><div class="step"><div class="num">✓</div>
+      <h2>Hasil Patch</h2></div><div class="sum">${esc(j.summary)}</div>`;
+    j.logs.forEach((l,i)=>{
+      html+=`<details class="fcard" style="animation-delay:${i*.1}s" open>
+        <summary>📄 ${esc(l.file)} <span class="tag">${esc(l.versi)}</span></summary>
+        <div class="body">
+          <div class="chg">${l.changes.map(c=>"• "+esc(c)).join("<br>")}</div>
+          <div class="diff">${colorize(l.diff)}</div>
+        </div></details>`;
+    });
+    html+=`<div class="dl">
+      <a class="jar" href="${j.jar_url}">⬇️ services_patched.jar</a>
+      <a class="log" href="${j.log_url}">📋 Log Patch</a></div></div>`;
+    res.innerHTML=html; res.classList.add("show");
+    res.scrollIntoView({behavior:"smooth"});
+    toast("✅ Patch berhasil!");
+  }catch(e){ toast("❌ Error: "+e.message); }
+  finally{ btn.disabled=false; btn.textContent="⚡ PATCH SEKARANG";
+          prog.classList.remove("show"); }
+}
+
+function colorize(d){
+  return d.split("\n").map(l=>{
+    const e=esc(l);
+    if(l.startsWith("+"))return `<span class="add">${e}</span>`;
+    if(l.startsWith("-"))return `<span class="del">${e}</span>`;
+    if(l.startsWith("@@"))return `<span class="hunk">${e}</span>`;
+    return e;
+  }).join("\n");
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+let tt;
+function toast(m){ const t=document.getElementById("toast");
+  t.textContent=m; t.classList.add("show");
+  clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("show"),2500); }
+</script>
+</body>
+</html>
