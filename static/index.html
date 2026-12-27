@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10131c">
+    <title>Framework Config Preview — Smali Patcher Web</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Smali Patcher Web home">
+          <span class="brand-mark">S</span>
+          <span>smali<span class="brand-light">/</span>patcher</span>
+        </a>
+        <span class="local-badge"><span class="status-dot"></span> Preview lokal</span>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">ANDROID FRAMEWORK TOOLKIT</p>
+        <h1>Ubah nilai konfigurasi,<br><span>lihat hasilnya dulu.</span></h1>
+        <p class="intro-copy">Tempel konfigurasi berbentuk <code>key=value</code>, tentukan key dan nilai baru, lalu periksa pratinjau sebelum menerapkan perubahan sendiri.</p>
+      </section>
+
+      <section class="workspace" aria-labelledby="workspace-title">
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">CONFIG EDITOR</p>
+            <h2 id="workspace-title">Pratinjau perubahan</h2>
+          </div>
+          <span class="step-label">01 <span>/</span> 02</span>
+        </div>
+
+        <form id="preview-form">
+          <label for="config-input">Konfigurasi sumber</label>
+          <textarea id="config-input" name="config" rows="8" spellcheck="false" required placeholder="# Tempel konfigurasi key=value di sini&#10;framework.example_flag=false&#10;framework.example_mode=standard"></textarea>
+
+          <div class="field-row">
+            <div class="field-group">
+              <label for="key-input">Key yang diubah</label>
+              <input id="key-input" name="key" type="text" autocomplete="off" placeholder="framework.example_flag" required>
+            </div>
+            <div class="field-group">
+              <label for="value-input">Nilai baru</label>
+              <input id="value-input" name="value" type="text" autocomplete="off" placeholder="true" required>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <p class="hint">Hanya satu baris key=value yang cocok akan diubah.</p>
+            <button id="preview-button" type="submit"><span>Pratinjau perubahan</span><span aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+
+        <div id="result-panel" class="result-panel" hidden>
+          <div class="result-heading">
+            <div>
+              <p class="eyebrow">HASIL</p>
+              <h3>Konfigurasi pratinjau</h3>
+            </div>
+            <button id="copy-button" class="copy-button" type="button">Salin hasil</button>
+          </div>
+          <pre><code id="result-output"></code></pre>
+        </div>
+        <p id="status-message" class="status-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <aside class="notice">
+        <span class="notice-icon" aria-hidden="true">i</span>
+        <p><strong>Pratinjau saja.</strong> Tool ini mengubah teks konfigurasi yang ditempel, tidak membaca atau menulis file perangkat, tidak mengubah Smali, dan tidak membangun atau memasang framework.</p>
+      </aside>
+
+      <footer><span>SMALI / PATCHER WEB</span><span>Local-first · No dependencies</span></footer>
+    </main>
+  </body>
+</html>
