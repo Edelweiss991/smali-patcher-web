@@ -2,7 +2,6 @@ import os
 import re
 import shutil
 import subprocess
-import zipfile
 import difflib
 from datetime import datetime
 
@@ -38,6 +37,7 @@ def patch_smali_file(path, selected):
     src = orig
     changes = []
 
+    # Pola 1: Method boolean terkait mock/caller/allow
     if "boolean" in selected:
         def p1(m):
             header, body = m.group(1), m.group(2)
@@ -50,6 +50,7 @@ def patch_smali_file(path, selected):
             r"(?P<body>.*?)\.end method",
             p1, src, flags=re.S)
 
+    # Pola 2: SecurityException di method mock
     if "security" in selected:
         def p2(m):
             if any(k in m.group(0).lower() for k in ["mock", "caller", "allow"]):
@@ -61,6 +62,7 @@ def patch_smali_file(path, selected):
             r"(?P<body>.*?new-instance.*?SecurityException.*?)\.end method",
             p2, src, flags=re.S)
 
+    # Pola 3: AppOps mock_location (Android 10+)
     if "appops" in selected:
         def p3(m):
             if "OP_MOCK_LOCATION" in m.group(0) or "mock_location" in m.group(0).lower():
@@ -72,6 +74,7 @@ def patch_smali_file(path, selected):
         src = re.sub(r"\.method[^\n]*\n.*?(?:AppOps|appops).*?\.end method",
                      p3, src, flags=re.S)
 
+    # Pola 4: Field mMockLocationApp (Android 12+)
     if "field" in selected:
         def p4(m):
             if "mMockLocationApp" in m.group(0):
@@ -82,6 +85,7 @@ def patch_smali_file(path, selected):
             r"(\.method[^\n]*\n)(?P<body>.*?mMockLocationApp.*?)\.end method",
             p4, src, flags=re.S)
 
+    # Pola 5: Method nama khusus Android 14+
     if "a14_method" in selected:
         a14_names = ["isMockLocationProvider", "canMockLocation",
                      "validateMockLocation", "checkMockLocationPermission",
@@ -98,6 +102,7 @@ def patch_smali_file(path, selected):
             r"(?P<body>.*?(?:MockLocation|mockLocation).*?)\.end method",
             p5, src, flags=re.S)
 
+    # Pola 6: Helper class Android 14+
     if "a14_class" in selected:
         def p6(m):
             if any(k in m.group(0) for k in ["MockLocationProvider",
@@ -130,81 +135,41 @@ def patch_services_jar(src_jar, selected):
     shutil.rmtree(wd, ignore_errors=True)
     os.makedirs(wd, exist_ok=True)
 
-    with zipfile.ZipFile(src_jar) as z:
-        z.extractall(wd)
+    smali_out = os.path.join(wd, "smali_src")
 
-    smali_out = os.path.join(wd, "smali")
-    dex_files = [f for f in os.listdir(wd) if f.endswith(".dex")]
-    run(f'java -jar "{BASE}/baksmali.jar" d ' +
-        " ".join(f'"{os.path.join(wd, d)}"' for d in dex_files) +
-        f' -o "{smali_out}"')
+    # 1. apktool decode: services.jar -> folder smali
+    run(f'apktool d -f -s -o "{smali_out}" "{src_jar}"')
 
-    targets = [
-        (os.path.join(smali_out, "com", "android", "server", "location"), "A12+"),
-        (os.path.join(smali_out, "com", "android", "server"), "A8-11"),
-    ]
+    # apktool menaruh smali di <output>/smali
+    smali_dir = os.path.join(smali_out, "smali")
+    if not os.path.isdir(smali_dir):
+        smali_dir = smali_out  # fallback kalau struktur beda
+
+    # 2. Patch file smali yang relevan
     keyword = ["location", "mock", "provider", "geofenc"]
-
-    processed = set()
     logs = []
     total = 0
-
-    for tdir, label in targets:
-        if not os.path.isdir(tdir):
-            continue
-        for root, _, files in os.walk(tdir):
-            for fn in files:
-                if not fn.endswith(".smali"):
-                    continue
-                path = os.path.join(root, fn)
-                if path in processed:
-                    continue
-                processed.add(path)
-                rel = os.path.relpath(path, smali_out).lower()
-                if tdir.endswith("server") and not tdir.endswith("location") \
-                        and not any(k in fn.lower() or k in rel for k in keyword):
-                    continue
-                changed, diff, changes = patch_smali_file(path, selected)
-                if changed:
-                    logs.append({"file": fn, "diff": diff,
-                                 "changes": changes, "versi": label})
-                    total += len(changes)
-
-    if not logs:
-        for root, _, files in os.walk(smali_out):
-            for fn in files:
-                if fn.endswith(".smali") and "location" in fn.lower():
-                    path = os.path.join(root, fn)
-                    if path in processed:
-                        continue
-                    processed.add(path)
-                    changed, diff, changes = patch_smali_file(path, selected)
-                    if changed:
-                        logs.append({"file": fn, "diff": diff,
-                                     "changes": changes, "versi": "Fallback"})
-                        total += len(changes)
+    for root, _, files in os.walk(smali_dir):
+        for fn in files:
+            if not fn.endswith(".smali"):
+                continue
+            path = os.path.join(root, fn)
+            rel = os.path.relpath(path, smali_dir).lower()
+            if not any(k in fn.lower() or k in rel for k in keyword):
+                continue
+            changed, diff, changes = patch_smali_file(path, selected)
+            if changed:
+                logs.append({"file": fn, "diff": diff, "changes": changes})
+                total += len(changes)
 
     if not logs:
         raise RuntimeError("File smali location tidak ditemukan di jar ini")
 
-    dex_out = os.path.join(wd, "dex")
-    os.makedirs(dex_out, exist_ok=True)
-    run(f'java -jar "{BASE}/smali.jar" a "{smali_out}" -o "{dex_out}"')
-
+    # 3. apktool build: folder smali -> services_patched.jar
     out_jar = os.path.join(wd, "services_patched.jar")
-    with zipfile.ZipFile(out_jar, "w", zipfile.ZIP_DEFLATED) as z:
-        for root, _, files in os.walk(wd):
-            for fn in files:
-                fp = os.path.join(root, fn)
-                rel = os.path.relpath(fp, wd)
-                if rel.startswith(("smali" + os.sep, "dex" + os.sep)) \
-                        or fn == "services_patched.jar" or fn.endswith(".dex"):
-                    continue
-                z.write(fp, rel)
-        for fn in os.listdir(dex_out):
-            if fn.endswith(".dex"):
-                z.write(os.path.join(dex_out, fn), fn)
+    run(f'apktool b "{smali_out}" -o "{out_jar}"')
 
+    # 4. Buat log ringkasan
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = ["=== LOG PATCH SIMULASI GPS ===",
              f"Waktu : {now}",
@@ -215,9 +180,15 @@ def patch_services_jar(src_jar, selected):
     lines += ["", f"File dipatch : {len(logs)}",
               f"Total perubahan : {total}", ""]
     for log in logs:
-        lines.append(f"[FILE] {log['file']} ({log['versi']})")
+        lines.append(f"[FILE] {log['file']}")
         for c in log["changes"]:
             lines.append(f"  - {c}")
         lines.append("")
+    summary = "\n".join(lines)
 
-    return out_jar, logs, "\n".join(lines)
+    # Simpan log untuk endpoint /log
+    log_path = os.path.join(wd, "patch_log.txt")
+    with open(log_path, "w", encoding="utf-8") as f:
+        f.write(summary)
+
+    return out_jar, logs, summary
