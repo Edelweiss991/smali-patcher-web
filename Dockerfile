@@ -6,13 +6,20 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# Download jar otomatis dari Maven Central (pakai range versi 3+)
-RUN for v in "3.+" "3.0.7" "2.2.4"; do \
-      curl -fsSL -o baksmali.jar \
-        "https://repo1.maven.org/maven2/com/android/tools/smali/smali-baksmali/$v/smali-baksmali-$v.jar" && \
-      curl -fsSL -o smali.jar \
-        "https://repo1.maven.org/maven2/com/android/tools/smali/smali/$v/smali-$v.jar" && break; \
-    done && \
+# Deteksi versi jar dari metadata Maven (tidak menebak versi)
+RUN set -eux; \
+    for g in com/android/tools/smali org/smali; do \
+        for a in smali-baksmali baksmali; do \
+            v=$(curl -fsSL "https://repo1.maven.org/maven2/$g/$a/maven-metadata.xml" 2>/dev/null | sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p' | tail -1); \
+            if [ -n "$v" ]; then curl -fsSL -o baksmali.jar "https://repo1.maven.org/maven2/$g/$a/$v/$a-$v.jar" && break 2; fi; \
+        done; \
+    done; \
+    for g in com/android/tools/smali org/smali; do \
+        for a in smali; do \
+            v=$(curl -fsSL "https://repo1.maven.org/maven2/$g/$a/maven-metadata.xml" 2>/dev/null | sed -n 's/.*<version>\([^<]*\)<\/version>.*/\1/p' | tail -1); \
+            if [ -n "$v" ]; then curl -fsSL -o smali.jar "https://repo1.maven.org/maven2/$g/$a/$v/$a-$v.jar" && break 2; fi; \
+        done; \
+    done; \
     ls -l baksmali.jar smali.jar
 
 COPY app.py patcher.py ./
