@@ -137,15 +137,19 @@ def patch_services_jar(src_jar, selected):
 
     smali_out = os.path.join(wd, "smali_src")
 
-    # 1. apktool decode: services.jar -> folder smali
-    run(f'apktool d -f -s -o "{smali_out}" "{src_jar}"')
+    # 1. apktool decode TANPA -s (supaya dex di-convert ke smali)
+    run(f'apktool d -f -o "{smali_out}" "{src_jar}"')
 
-    # apktool menaruh smali di <output>/smali
+    # 2. Cari folder smali (apktool menaruh di <output>/smali)
     smali_dir = os.path.join(smali_out, "smali")
     if not os.path.isdir(smali_dir):
-        smali_dir = smali_out  # fallback kalau struktur beda
+        # fallback: cari folder yang berisi file .smali
+        for root, _, files in os.walk(smali_out):
+            if any(f.endswith(".smali") for f in files):
+                smali_dir = root
+                break
 
-    # 2. Patch file smali yang relevan
+    # 3. Patch file smali yang relevan
     keyword = ["location", "mock", "provider", "geofenc"]
     logs = []
     total = 0
@@ -165,11 +169,11 @@ def patch_services_jar(src_jar, selected):
     if not logs:
         raise RuntimeError("File smali location tidak ditemukan di jar ini")
 
-    # 3. apktool build: folder smali -> services_patched.jar
+    # 4. apktool build: folder smali -> services_patched.jar
     out_jar = os.path.join(wd, "services_patched.jar")
     run(f'apktool b "{smali_out}" -o "{out_jar}"')
 
-    # 4. Buat log ringkasan
+    # 5. Log ringkasan
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = ["=== LOG PATCH SIMULASI GPS ===",
              f"Waktu : {now}",
@@ -185,10 +189,5 @@ def patch_services_jar(src_jar, selected):
             lines.append(f"  - {c}")
         lines.append("")
     summary = "\n".join(lines)
-
-    # Simpan log untuk endpoint /log
-    log_path = os.path.join(wd, "patch_log.txt")
-    with open(log_path, "w", encoding="utf-8") as f:
-        f.write(summary)
 
     return out_jar, logs, summary
