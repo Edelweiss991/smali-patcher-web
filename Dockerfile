@@ -6,13 +6,14 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# Download baksmali & smali otomatis saat build
-RUN curl -fsSL -o baksmali.jar "https://github.com/google/smali/releases/download/3.0.7/baksmali-3.0.7.jar" \
-    || curl -fsSL -o baksmali.jar "https://github.com/google/smali/releases/download/v3.0.7/baksmali-3.0.7.jar" \
-    || curl -fsSL -o baksmali.jar "https://repo1.maven.org/maven2/com/android/tools/smali/smali-baksmali/3.0.7/smali-baksmali-3.0.7.jar"; \
-    curl -fsSL -o smali.jar "https://github.com/google/smali/releases/download/3.0.7/smali-3.0.7.jar" \
-    || curl -fsSL -o smali.jar "https://github.com/google/smali/releases/download/v3.0.7/smali-3.0.7.jar" \
-    || curl -fsSL -o smali.jar "https://repo1.maven.org/maven2/com/android/tools/smali/smali/3.0.7/smali-3.0.7.jar"
+# Download jar otomatis dari Maven Central (pakai range versi 3+)
+RUN for v in "3.+" "3.0.7" "2.2.4"; do \
+      curl -fsSL -o baksmali.jar \
+        "https://repo1.maven.org/maven2/com/android/tools/smali/smali-baksmali/$v/smali-baksmali-$v.jar" && \
+      curl -fsSL -o smali.jar \
+        "https://repo1.maven.org/maven2/com/android/tools/smali/smali/$v/smali-$v.jar" && break; \
+    done && \
+    ls -l baksmali.jar smali.jar
 
 COPY app.py patcher.py ./
 COPY templates ./templates
