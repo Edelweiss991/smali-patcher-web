@@ -30,3 +30,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 EXPOSE 8080
 CMD sh -c "gunicorn --bind 0.0.0.0:${PORT:-8080} app:app"
+
+# Download fat jar (executable) dari repo smali/smali
+RUN set -eux; \
+    ver=$(curl -fsSL "https://api.github.com/repos/smali/smali/releases/latest" \
+          | grep -o '"tag_name": *"[^"]*"' | head -1 | cut -d'"' -f4); \
+    echo "Versi: $ver"; \
+    curl -fsSL -o baksmali.jar "https://github.com/smali/smali/releases/download/$ver/baksmali-$ver.jar"; \
+    curl -fsSL -o smali.jar    "https://github.com/smali/smali/releases/download/$ver/smali-$ver.jar"; \
+    ls -l baksmali.jar smali.jar
